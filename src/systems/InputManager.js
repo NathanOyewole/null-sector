@@ -4,6 +4,7 @@ export class InputManager {
     this.keys = new Set();
     this.mouse = { x: 0, y: 0, dx: 0, dy: 0, down: new Set() };
     this.pointerLocked = false;
+    this.pointerLockLost = false; // for visual feedback
     this.listeners = new Map();
 
     this.bindEvents();
@@ -42,8 +43,17 @@ export class InputManager {
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     document.addEventListener('pointerlockchange', () => {
+      const wasLocked = this.pointerLocked;
       this.pointerLocked = document.pointerLockElement === this.canvas;
+      this.pointerLockLost = wasLocked && !this.pointerLocked;
       this.emit('pointerlockchange', this.pointerLocked);
+    });
+
+    // Click to regain pointer lock when lost
+    this.canvas.addEventListener('click', () => {
+      if (!this.pointerLocked) {
+        this.requestPointerLock();
+      }
     });
 
     // Touch support for mobile
@@ -87,6 +97,12 @@ export class InputManager {
     this.mouse.dx = 0;
     this.mouse.dy = 0;
     return { dx, dy };
+  }
+
+  consumePointerLockLost() {
+    const lost = this.pointerLockLost;
+    this.pointerLockLost = false;
+    return lost;
   }
 
   isKeyDown(code) { return this.keys.has(code); }

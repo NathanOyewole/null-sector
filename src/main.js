@@ -35,6 +35,11 @@ class Game {
     this.deltaTime = 0;
     this.running = false;
 
+    // Match state
+    this.matchTime = 0;
+    this.matchDuration = 10 * 60; // 10 minutes
+    this.matchStartTime = 0;
+
     this.input = new InputManager(this.canvas);
     this.audio = new AudioManager();
     this.gameState = new GameState(this.audio);
@@ -42,6 +47,7 @@ class Game {
 
     this.world = new World(this.scene);
     this.player = new Player(this.camera, this.scene, this.input, this.world);
+    this.player.audio = this.audio; // Set audio reference for landing sounds
     this.weapons = new WeaponSystem(this.player, this.scene, this.world, this.gameState, this.ui, this.audio);
     this.enemies = new EnemyManager(this.scene, this.world, this.gameState, this.audio, this.ui);
 
@@ -63,6 +69,15 @@ class Game {
       if (!locked && this.running) this.pause();
     });
 
+    // Pointer lock lost - show click-to-play overlay
+    this.input.on('pointerlockchange', (locked) => {
+      if (!locked && this.running) {
+        this.showPointerLockOverlay();
+      } else {
+        this.hidePointerLockOverlay();
+      }
+    });
+
     // Global error handler
     window.addEventListener('error', (e) => {
       console.error('[NULL SECTOR] Uncaught error:', e.error);
@@ -70,6 +85,36 @@ class Game {
     window.addEventListener('unhandledrejection', (e) => {
       console.error('[NULL SECTOR] Unhandled rejection:', e.reason);
     });
+  }
+
+  showPointerLockOverlay() {
+    if (document.getElementById('pointer-lock-overlay')) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'pointer-lock-overlay';
+    overlay.style.cssText = `
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(5,5,5,0.9); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; z-index: 1000;
+      font-family: 'IBM Plex Mono', monospace; color: #F5F4F0;
+    `;
+    overlay.innerHTML = `
+      <div style="font-family: Oswald, sans-serif; font-size: 2rem; margin-bottom: 1rem; color: #FF4438;">POINTER LOCK LOST</div>
+      <div style="font-size: 1rem; margin-bottom: 2rem;">Click anywhere to resume</div>
+      <div style="font-size: 0.8rem; color: #888;">Press ESC to pause</div>
+    `;
+    document.body.appendChild(overlay);
+
+    // Click to resume
+    overlay.addEventListener('click', () => {
+      if (this.running) {
+        this.input.requestPointerLock();
+      }
+    });
+  }
+
+  hidePointerLockOverlay() {
+    const overlay = document.getElementById('pointer-lock-overlay');
+    if (overlay) overlay.remove();
   }
 
   async initLoading() {
@@ -101,6 +146,10 @@ class Game {
     this.running = true;
     this.lastTime = performance.now();
 
+    // Match timer
+    this.matchTime = this.matchDuration;
+    this.matchStartTime = performance.now();
+
     // Spawn enemies
     this.enemies.spawnInitial(6);
 
@@ -118,6 +167,7 @@ class Game {
   pause() {
     this.running = false;
     this.input.exitPointerLock();
+    this.hidePointerLockOverlay();
     document.getElementById('menu').classList.remove('hidden');
     document.getElementById('hud').classList.add('hidden');
     this.gameState.match.state = 'paused';
@@ -218,6 +268,16 @@ class Game {
     this.deltaTime = this.clock.getDelta();
     const elapsed = this.clock.getElapsedTime();
 
+    // Update match timer
+    if (this.matchTime > 0) {
+      this.matchTime -= this.deltaTime;
+      this.gameState.match.timeRemaining = Math.max(0, this.matchTime);
+      if (this.matchTime <= 0) {
+        this.endMatch();
+        return;
+      }
+    }
+
     // Update player
     this.player.update(this.deltaTime, elapsed);
 
@@ -235,11 +295,8 @@ class Game {
 
     // Check player death
     if (this.gameState.player.health <= 0 && this.running) {
-      this.running = false;
-      this.gameState.addDeath();
-      this.audio.play('death', { volume: 0.5 });
-      this.ui.screenShake(3);
-      setTimeout(() => this.respawn(), 2000);
+      this.handleDeath();
+      return;
     }
 
     // Audio: footsteps when moving
@@ -249,6 +306,75 @@ class Game {
     }
 
     this.renderer.render(this.scene, this.camera);
+  }
+
+  handleDeath() {
+    this.running = false;
+    this.gameState.addDeath();
+    this.audio.play('death', { volume: 0.5 });
+    this.ui.screenShake(3);
+    this.hidePointerLockOverlay();
+
+    // Show death screen
+    const overlay = document.createElement('div');
+    overlay.id = 'death-overlay';
+    overlay.style.cssText = `
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(5,5,5,0.95); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; z-index: 1000;
+      font-family: 'IBM Plex Mono', monospace; color: #F5F4F0;
+    `;
+    overlay.innerHTML = `
+      <div style="font-family: Oswald, sans-serif; font-size: 3rem; color: #FF4438; margin-bottom: 1rem;">ELIMINATED</div>
+      <div style="font-size: 1.2rem; margin-bottom: 2rem;">Respawning in <span id="respawn-timer">2.0</span>s</div>
+      <div style="font-size: 0.9rem; color: #888;">Killer: Enemy</div>
+    `;
+    document.body.appendChild(overlay);
+
+    // Countdown
+    let timeLeft = 2;
+    const timerEl = document.getElementById('respawn-timer');
+    const countdown = setInterval(() => {
+      timeLeft -= 0.1;
+      if (timerEl) timerEl.textContent = timeLeft.toFixed(1);
+      if (timeLeft <= 0) clearInterval(countdown);
+    }, 100);
+
+    setTimeout(() => {
+      overlay.remove();
+      this.respawn();
+    }, 2000);
+  }
+
+  endMatch() {
+    this.running = false;
+    this.gameState.match.state = 'ended';
+    this.hidePointerLockOverlay();
+
+    // Show match results
+    const overlay = document.createElement('div');
+    overlay.id = 'match-overlay';
+    overlay.style.cssText = `
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(5,5,5,0.95); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; z-index: 1000;
+      font-family: 'IBM Plex Mono', monospace; color: #F5F4F0;
+    `;
+    overlay.innerHTML = `
+      <div style="font-family: Oswald, sans-serif; font-size: 3rem; margin-bottom: 2rem;">MATCH COMPLETE</div>
+      <div style="font-size: 1.5rem; margin-bottom: 1rem;">Score: ${this.gameState.player.score}</div>
+      <div style="font-size: 1rem; margin-bottom: 0.5rem;">Kills: ${this.gameState.player.kills} | Deaths: ${this.gameState.player.deaths}</div>
+      <div style="font-size: 1rem; margin-bottom: 2rem;">K/D: ${this.gameState.player.deaths > 0 ? (this.gameState.player.kills / this.gameState.player.deaths).toFixed(2) : this.gameState.player.kills}</div>
+      <button class="btn btn-primary" id="match-menu-btn" style="margin-top: 1rem;">RETURN TO MENU</button>
+    `;
+    document.body.appendChild(overlay);
+
+    document.getElementById('match-menu-btn').addEventListener('click', () => {
+      overlay.remove();
+      document.getElementById('hud').classList.add('hidden');
+      document.getElementById('menu').classList.remove('hidden');
+      this.input.exitPointerLock();
+    });
   }
 }
 

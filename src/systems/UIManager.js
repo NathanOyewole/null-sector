@@ -44,6 +44,17 @@ export class UIManager {
     // Score
     document.getElementById('score').textContent = p.score;
 
+    // Match timer
+    const timeEl = document.getElementById('match-time');
+    if (timeEl) {
+      const minutes = Math.floor(this.gameState.match.timeRemaining / 60);
+      const seconds = Math.floor(this.gameState.match.timeRemaining % 60);
+      timeEl.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+      if (this.gameState.match.timeRemaining < 60) {
+        timeEl.style.color = '#FF4438';
+      }
+    }
+
     // Weapon
     document.getElementById('weapon-name').textContent = w.name || 'RIFLE';
     document.getElementById('ammo').textContent = w.ammo;

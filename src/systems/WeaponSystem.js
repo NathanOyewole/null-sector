@@ -95,6 +95,13 @@ export class WeaponSystem {
     this.muzzleFlash = null;
     this.createWeaponModel();
     this.bindInputs();
+
+    // ADS position offset
+    this.adsOffset = new THREE.Vector3(-0.15, -0.08, -0.15);
+    this.hipOffset = new THREE.Vector3(0.25, -0.25, -0.4);
+    this.currentOffset = this.hipOffset.clone();
+    this.targetOffset = this.hipOffset.clone();
+    this.adsSpeed = 12;
   }
 
   createWeaponModel() {
@@ -197,8 +204,17 @@ export class WeaponSystem {
     w.ammo--;
     this.gameState.updateWeapon({ ammo: w.ammo });
 
+    // ADS modifiers
+    const isADS = this.player.isADS();
+    const adsProgress = this.player.getADSProgress();
+    const spreadMult = THREE.MathUtils.lerp(1, 0.25, adsProgress);
+    const recoilMult = THREE.MathUtils.lerp(1, 0.5, adsProgress);
+
     // Recoil
-    this.player.applyRecoil(w.recoil.pitch * (Math.random() * 0.5 + 0.75), w.recoil.yaw);
+    this.player.applyRecoil(
+      w.recoil.pitch * recoilMult * (Math.random() * 0.5 + 0.75),
+      w.recoil.yaw * recoilMult
+    );
 
     // Muzzle flash
     if (w.muzzleFlash) this.createMuzzleFlash();
@@ -212,7 +228,7 @@ export class WeaponSystem {
     // Fire bullets
     const pellets = w.pellets || 1;
     for (let i = 0; i < pellets; i++) {
-      this.spawnBullet(w);
+      this.spawnBullet(w, spreadMult);
     }
 
     // Audio
@@ -222,8 +238,8 @@ export class WeaponSystem {
     this.ui.screenShake(0.5 + Math.random() * 0.5);
   }
 
-  spawnBullet(weapon) {
-    const spread = weapon.spread;
+  spawnBullet(weapon, spreadMult = 1) {
+    const spread = weapon.spread * spreadMult;
     const dir = this.player.getCameraDirection();
     const right = this.player.getRightVector();
     const up = new THREE.Vector3(0, 1, 0);
@@ -415,6 +431,12 @@ export class WeaponSystem {
   }
 
   update(dt, elapsed) {
+    // ADS position interpolation
+    const adsProgress = this.player.getADSProgress();
+    this.targetOffset.lerpVectors(this.hipOffset, this.adsOffset, adsProgress);
+    this.currentOffset.lerp(this.targetOffset, 1 - Math.exp(-this.adsSpeed * dt));
+    this.weaponGroup.position.lerp(this.currentOffset, 0.15);
+
     // Auto fire
     if (this.state.firing) {
       const w = this.weapons[this.currentWeapon];
@@ -441,9 +463,10 @@ export class WeaponSystem {
       }
     }
 
-    // Idle sway
-    const swayX = Math.sin(elapsed * 1.3) * 0.003;
-    const swayY = Math.sin(elapsed * 1.7) * 0.002;
+    // Idle sway - reduced when ADS
+    const adsMult = THREE.MathUtils.lerp(1, 0.1, adsProgress);
+    const swayX = Math.sin(elapsed * 1.3) * 0.003 * adsMult;
+    const swayY = Math.sin(elapsed * 1.7) * 0.002 * adsMult;
     this.weaponGroup.position.x += (swayX - this.weaponGroup.position.x) * 0.02;
     this.weaponGroup.position.y += (swayY - this.weaponGroup.position.y) * 0.02;
   }
