@@ -304,19 +304,41 @@ export class WeaponSystem {
   createMuzzleFlash() {
     if (this.muzzleFlash) this.scene.remove(this.muzzleFlash);
 
-    const geo = new THREE.SphereGeometry(0.15, 8, 8);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 1 });
-    this.muzzleFlash = new THREE.Mesh(geo, mat);
+    const group = new THREE.Group();
+    
+    // Core flash
+    const coreGeo = new THREE.SphereGeometry(0.12, 8, 8);
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 });
+    const core = new THREE.Mesh(coreGeo, coreMat);
+    group.add(core);
+
+    // Outer flame flare (crossed planes)
+    const flareMat = new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.8, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const planeGeo1 = new THREE.PlaneGeometry(0.4, 0.4);
+    const plane1 = new THREE.Mesh(planeGeo1, flareMat);
+    group.add(plane1);
+
+    const plane2 = new THREE.Mesh(planeGeo1, flareMat);
+    plane2.rotation.z = Math.PI / 2;
+    group.add(plane2);
+
+    this.muzzleFlash = group;
 
     const barrelEnd = this.player.getCameraPosition().clone().addScaledVector(this.player.getCameraDirection(), 0.6);
     this.muzzleFlash.position.copy(barrelEnd);
-    this.muzzleFlash.scale.setScalar(0.5 + Math.random() * 0.5);
     this.scene.add(this.muzzleFlash);
 
-    gsap.to(this.muzzleFlash.scale, { x: 0, y: 0, z: 0, duration: 0.05, ease: 'power2.out', onComplete: () => {
+    // Dynamic point light for muzzle flash illumination
+    const flashLight = new THREE.PointLight(0xffaa00, 3, 5);
+    flashLight.position.copy(barrelEnd);
+    this.scene.add(flashLight);
+    setTimeout(() => {
+      this.scene.remove(flashLight);
+    }, 40);
+
+    gsap.to(this.muzzleFlash.scale, { x: 0.2, y: 0.2, z: 0.2, duration: 0.05, ease: 'power2.out', onComplete: () => {
       if (this.muzzleFlash) { this.scene.remove(this.muzzleFlash); this.muzzleFlash = null; }
     }});
-    gsap.to(mat, { opacity: 0, duration: 0.05 });
   }
 
   createShellEject() {
@@ -495,33 +517,33 @@ export class WeaponSystem {
 
   createImpact(point, normal) {
     // Spark particles
-    const count = 8;
-    const geo = new THREE.SphereGeometry(0.02, 4, 4);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 1 });
+    const count = 12;
+    const geo = new THREE.SphereGeometry(0.025, 4, 4);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffcc33, transparent: true, opacity: 1 });
 
     for (let i = 0; i < count; i++) {
       const particle = new THREE.Mesh(geo, mat.clone());
       particle.position.copy(point);
       this.scene.add(particle);
 
-      const vel = normal.clone().multiplyScalar(0.5).add(new THREE.Vector3(
-        (Math.random() - 0.5) * 2,
-        Math.random() * 2,
-        (Math.random() - 0.5) * 2
+      const vel = normal.clone().multiplyScalar(1.5).add(new THREE.Vector3(
+        (Math.random() - 0.5) * 4,
+        Math.random() * 4,
+        (Math.random() - 0.5) * 4
       ));
 
       const animate = (t) => {
         if (!particle.parent) return;
         const dt = 1/60;
         particle.position.addScaledVector(vel, dt);
-        vel.y -= 20 * dt;
-        vel.multiplyScalar(0.95);
-        mat.opacity = Math.max(0, 1 - t / 500);
-        particle.scale.multiplyScalar(0.98);
-        if (t > 500 || particle.position.y < -1) {
+        vel.y -= 15 * dt;
+        vel.multiplyScalar(0.92);
+        particle.material.opacity = Math.max(0, 1 - t / 400);
+        particle.scale.multiplyScalar(0.96);
+        if (t > 400 || particle.position.y < -1) {
           this.scene.remove(particle);
-          geo.dispose();
-          mat.dispose();
+          particle.geometry.dispose();
+          particle.material.dispose();
           return;
         }
         requestAnimationFrame(animate);
@@ -529,31 +551,44 @@ export class WeaponSystem {
       animate(0);
     }
 
+    // Impact smoke puff
+    const smokeGeo = new THREE.SphereGeometry(0.1, 6, 6);
+    const smokeMat = new THREE.MeshBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.5, depthWrite: false });
+    const smoke = new THREE.Mesh(smokeGeo, smokeMat);
+    smoke.position.copy(point).addScaledVector(normal, 0.05);
+    this.scene.add(smoke);
+    gsap.to(smoke.scale, { x: 2.5, y: 2.5, z: 2.5, duration: 0.3, ease: 'power1.out' });
+    gsap.to(smokeMat, { opacity: 0, duration: 0.3, onComplete: () => {
+      this.scene.remove(smoke);
+      smokeGeo.dispose();
+      smokeMat.dispose();
+    }});
+
     // Decal
     this.createDecal(point, normal);
   }
 
   createDecal(point, normal) {
-    const geo = new THREE.PlaneGeometry(0.15, 0.15);
+    const geo = new THREE.PlaneGeometry(0.2, 0.2);
     const mat = new THREE.MeshBasicMaterial({
-      color: 0x111111,
+      color: 0x050505,
       transparent: true,
-      opacity: 0.6,
+      opacity: 0.85,
       depthWrite: false,
       side: THREE.DoubleSide
     });
     const decal = new THREE.Mesh(geo, mat);
-    decal.position.copy(point).addScaledVector(normal, 0.01);
+    decal.position.copy(point).addScaledVector(normal, 0.02);
     decal.lookAt(point.clone().add(normal));
     decal.rotateZ(Math.random() * Math.PI * 2);
     this.scene.add(decal);
 
     setTimeout(() => {
-      gsap.to(mat, { opacity: 0, duration: 1, onComplete: () => {
+      gsap.to(mat, { opacity: 0, duration: 1.5, onComplete: () => {
         this.scene.remove(decal);
         geo.dispose();
         mat.dispose();
       }});
-    }, 30000);
+    }, 45000);
   }
 }

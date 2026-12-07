@@ -45,7 +45,7 @@ class Game {
     this.gameState = new GameState(this.audio);
     this.ui = new UIManager(this.gameState, this.camera);
 
-    this.world = new World(this.scene);
+    this.world = new World(this.scene, this.renderer, this.camera);
     this.player = new Player(this.camera, this.scene, this.input, this.world);
     this.player.audio = this.audio; // Set audio reference for landing sounds
     this.weapons = new WeaponSystem(this.player, this.scene, this.world, this.gameState, this.ui, this.audio);
@@ -248,6 +248,7 @@ class Game {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.world.onResize();
   }
 
   respawn() {
@@ -305,7 +306,7 @@ class Game {
       this.audio.play('footstep', { volume: 0.3 });
     }
 
-    this.renderer.render(this.scene, this.camera);
+    this.world.render();
   }
 
   handleDeath() {
