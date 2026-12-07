@@ -10,17 +10,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    :root {
-      --ink: #050505;
-      --paper: #F5F4F0;
-      --signal: #FF4438;
-      --line: #232320;
-      --muted: #8a8a85;
-      --green: #22c55e;
-      --amber: #f59e0b;
-    }
-    body { background: var(--ink); color: var(--paper); font-family: 'IBM Plex Mono', monospace; overflow: hidden; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --ink: #050505;
+    --paper: #F5F4F0;
+    --signal: #FF4438;
+    --line: #232320;
+    --muted: #8a8a85;
+    --green: #22c55e;
+    --amber: #f59e0b;
+  }
+  .hidden { display: none !important; }
+  body { background: var(--ink); color: var(--paper); font-family: 'IBM Plex Mono', monospace; overflow: hidden; }
     #app { width: 100vw; height: 100vh; position: relative; }
     canvas { display: block; }
     .hud {
