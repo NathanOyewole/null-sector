@@ -47,7 +47,34 @@
     .menu { position: absolute; inset: 0; background: rgba(5,5,5,0.98); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; z-index: 100; font-family: 'Oswald', sans-serif; }
     .menu.hidden { display: none; }
     .menu-title { font-size: 48px; letter-spacing: 8px; color: var(--paper); }
-    .menu-sub { color: var(--muted); letter-spacing: 4px; font-size: 14px; }
+    .menu-controls {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 24px 0;
+      padding: 16px;
+      background: rgba(5,5,5,0.6);
+      border: 1px solid var(--line);
+      font-size: 12px;
+    }
+    .control-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .control-row kbd {
+      background: var(--line);
+      border: 1px solid var(--signal);
+      padding: 2px 8px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      min-width: 48px;
+      text-align: center;
+      color: var(--signal);
+    }
+    .control-row span {
+      color: var(--muted);
+    }
     .btn { background: transparent; border: 2px solid var(--line); color: var(--paper); padding: 14px 48px; font-family: 'Oswald', sans-serif; font-size: 16px; letter-spacing: 2px; cursor: pointer; transition: all 0.15s; }
     .btn:hover { border-color: var(--paper); background: rgba(245,244,240,0.05); }
     .btn:active { background: rgba(245,244,240,0.1); }
@@ -74,7 +101,7 @@
     .loading-fill { height: 100%; width: 0%; background: var(--signal); transition: width 0.1s; }
     .loading-text { color: var(--muted); font-size: 14px; letter-spacing: 2px; }
   </style>
-  <script type="module" crossorigin src="/null-sector/assets/index-CnwQRO2C.js"></script>
+  <script type="module" crossorigin src="/null-sector/assets/index-DpVFFxi1.js"></script>
 </head>
 <body>
   <div id="app">
@@ -85,6 +112,18 @@
     <div class="menu" id="menu">
       <div class="menu-title">NULL SECTOR</div>
       <div class="menu-sub">PRE-ALPHA v0.1</div>
+      <div class="menu-controls">
+        <div class="control-row"><kbd>WASD</kbd><span>Move</span></div>
+        <div class="control-row"><kbd>Shift</kbd><span>Sprint</span></div>
+        <div class="control-row"><kbd>Ctrl</kbd><span>Crouch</span></div>
+        <div class="control-row"><kbd>Space</kbd><span>Jump</span></div>
+        <div class="control-row"><kbd>Q / E</kbd><span>Lean</span></div>
+        <div class="control-row"><kbd>Mouse</kbd><span>Aim</span></div>
+        <div class="control-row"><kbd>LMB</kbd><span>Fire</span></div>
+        <div class="control-row"><kbd>R</kbd><span>Reload</span></div>
+        <div class="control-row"><kbd>1-4</kbd><span>Switch Weapon</span></div>
+        <div class="control-row"><kbd>Esc</kbd><span>Pause / Release Mouse</span></div>
+      </div>
       <button class="btn btn-primary" id="btn-play">PLAY</button>
       <button class="btn" id="btn-settings">SETTINGS</button>
     </div>
