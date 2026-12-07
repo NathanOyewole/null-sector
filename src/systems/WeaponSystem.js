@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { gsap } from 'gsap';
 
 export class WeaponSystem {
-  constructor(player, scene, world, gameState, ui) {
+  constructor(player, scene, world, gameState, ui, audio) {
     this.player = player;
     this.scene = scene;
     this.world = world;
     this.gameState = gameState;
     this.ui = ui;
+    this.audio = audio;
 
     this.currentWeapon = 'rifle';
     this.weapons = {
@@ -214,6 +215,9 @@ export class WeaponSystem {
       this.spawnBullet(w);
     }
 
+    // Audio
+    this.audio?.play(`${this.currentWeapon}_fire`, { volume: 0.6 });
+
     // Screen shake
     this.ui.screenShake(0.5 + Math.random() * 0.5);
   }
@@ -378,6 +382,9 @@ export class WeaponSystem {
     this.state.reloading = true;
     this.state.reloadStart = performance.now();
 
+    // Audio
+    this.audio?.play(`${this.currentWeapon}_reload`, { volume: 0.5 });
+
     // Reload animation
     gsap.to(this.weaponGroup.position, { y: -0.5, duration: 0.3, ease: 'power2.inOut' });
     gsap.to(this.weaponGroup.rotation, { x: 0.5, duration: 0.3, ease: 'power2.inOut' });
@@ -402,6 +409,9 @@ export class WeaponSystem {
     this.currentWeapon = name;
     this.updateWeaponModel();
     this.gameState.updateWeapon(this.weapons[name]);
+
+    // Audio
+    this.audio?.play('weapon_switch', { volume: 0.4 });
   }
 
   update(dt, elapsed) {
@@ -448,6 +458,13 @@ export class WeaponSystem {
       const result = target.takeDamage(bullet.damage);
       this.ui.showHitmarker(result.headshot || false);
       this.ui.showDamageNumber(hit.point, bullet.damage, result.headshot);
+
+      // Audio feedback
+      if (result.headshot) {
+        this.audio?.play('headshot', { volume: 0.6 });
+      } else {
+        this.audio?.play('hitmarker', { volume: 0.4 });
+      }
     } else {
       this.ui.showHitmarker(false);
     }

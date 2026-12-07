@@ -1,6 +1,7 @@
 export class UIManager {
-  constructor(gameState) {
+  constructor(gameState, camera) {
     this.gameState = gameState;
+    this.camera = camera;
     this.hitmarker = document.getElementById('hitmarker');
     this.killfeed = document.getElementById('killfeed');
     this.minimapCanvas = document.getElementById('minimap');
@@ -160,9 +161,11 @@ export class UIManager {
     document.getElementById('app').appendChild(el);
 
     // Project 3D position to screen
-    // This is simplified - in reality you'd use camera.project()
-    el.style.left = '50%';
-    el.style.top = '50%';
+    const vector = position.clone().project(this.camera);
+    const x = (vector.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (-vector.y * 0.5 + 0.5) * window.innerHeight;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
 
     setTimeout(() => el.remove(), 800);
   }

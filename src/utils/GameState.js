@@ -1,5 +1,6 @@
 export class GameState {
-  constructor() {
+  constructor(audio = null) {
+    this.audio = audio;
     this.player = {
       health: 100,
       maxHealth: 100,
@@ -67,6 +68,10 @@ export class GameState {
       dmg -= absorbed;
     }
     this.player.health = Math.max(0, this.player.health - dmg);
+
+    // Audio
+    this.audio?.play('damage_taken', { volume: 0.5 });
+
     if (this.player.health <= 0) this.addDeath();
     return { damage: dmg, health: this.player.health, armor: this.player.armor };
   }
