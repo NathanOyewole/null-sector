@@ -115,5 +115,9 @@
     </div>
     <div class="version">NULL SECTOR v0.1.0-pre</div>
   </div>
+  <script>
+    window.addEventListener('error', e => console.error('[TOP-LEVEL ERROR]', e.error));
+    window.addEventListener('unhandledrejection', e => console.error('[TOP-LEVEL REJECTION]', e.reason));
+  </script>
 </body>
 </html>
